@@ -5,7 +5,7 @@ data "aws_ami" "latest_amazon_linux" {
   owners      = ["amazon"]
   filter {
     name   = "name"
-    values = ["al2023-ami-*-x86_64"]
+    values = ["al2023-ami-*-6.1-x86_64"]
   }
 }
 

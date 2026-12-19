@@ -115,16 +115,11 @@ resource "aws_security_group" "this" {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// ec2 launch-template
+// aws vpc ec2-nat ec2 launch-template
 resource "aws_launch_template" "this" {
   name          = "${var.resource_name}-nat-ec2-lt"
   image_id      = data.aws_ami.this.id
   instance_type = "t3.nano"
-  network_interfaces {
-    associate_public_ip_address = true
-    subnet_id                   = element(var.nat_ec2_subnet_ids.*, count.index)
-    security_groups             = [aws_security_group.this.id]
-  }
   block_device_mappings {
     device_name ="/dev/sda1"
     ebs {
@@ -202,7 +197,10 @@ resource "aws_instance" "this" {
     id      = aws_launch_template.this.id
     version = "$Latest"
   }
-  source_dest_check = false
+  subnet_id                   = element(var.nat_ec2_subnet_ids.*, count.index)
+  associate_public_ip_address = true  
+  source_dest_check           = false
+  security_groups             = [aws_security_group.this.id]
   metadata_options {
     http_tokens = "required"
   }

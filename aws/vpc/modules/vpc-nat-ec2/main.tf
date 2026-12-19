@@ -152,7 +152,35 @@ resource "aws_launch_template" "this" {
   }
   instance_initiated_shutdown_behavior = "stop"
   disable_api_termination              = true
-  user_data = <<EOF
+  // dependencies
+  depends_on = [
+    aws_security_group.this,
+    aws_iam_instance_profile.this
+  ]
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// aws vpc nat-ec2
+resource "aws_instance" "this" {
+  count = var.multiple_nat != true ? 1 : length(var.private_subnets)
+  launch_template {
+    id      = aws_launch_template.this.id
+    version = "$Latest"
+  }
+  subnet_id                   = element(var.nat_ec2_subnet_ids.*, count.index)
+  associate_public_ip_address = true  
+  source_dest_check           = false
+  security_groups             = [aws_security_group.this.id]
+  metadata_options {
+    http_tokens = "required"
+  }
+  tags = merge(
+    {
+      Name = "${var.resource_name}-nat-ec2"
+    },
+    var.tags
+  )
+user_data = <<EOF
 Content-Type: multipart/mixed; boundary="//"
 MIME-Version: 1.0
 
@@ -182,34 +210,6 @@ sudo /sbin/iptables -F FORWARD
 sudo service iptables save
 --//--
 EOF
-  // dependencies
-  depends_on = [
-    aws_security_group.this,
-    aws_iam_instance_profile.this
-  ]
-}
-
-// ---------------------------------------------------------------------------------------------------------
-// aws vpc nat-ec2
-resource "aws_instance" "this" {
-  count = var.multiple_nat != true ? 1 : length(var.private_subnets)
-  launch_template {
-    id      = aws_launch_template.this.id
-    version = "$Latest"
-  }
-  subnet_id                   = element(var.nat_ec2_subnet_ids.*, count.index)
-  associate_public_ip_address = true  
-  source_dest_check           = false
-  security_groups             = [aws_security_group.this.id]
-  metadata_options {
-    http_tokens = "required"
-  }
-  tags = merge(
-    {
-      Name = "${var.resource_name}-nat-ec2"
-    },
-    var.tags
-  )
   // dependencies
   depends_on = [
     aws_launch_template.this

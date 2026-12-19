@@ -42,7 +42,7 @@ resource "aws_iam_role_policy_attachment" "AmazonSSMManagedInstanceCore" {
 // aws ec2 nat instance-profile
 resource "aws_iam_instance_profile" "this" {
   name = "${var.resource_name}-nat-ec2-instance-role"
-  role = aws_iam_role.vpc_nat_ec2_instance_role.name
+  role = aws_iam_role.this.name
   tags = merge(
     {
       Name = "${var.resource_name}-nat-ec2-instance-role"

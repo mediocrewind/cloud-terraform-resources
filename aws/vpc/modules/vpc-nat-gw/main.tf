@@ -37,7 +37,7 @@ resource "aws_route" "this" {
   count = var.multiple_nat != true ? 1 : length(var.private_subnets)
   route_table_id         = element(var.vpc_private_route_table[*], count.index)
   destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = element(aws_nat_gateway.vpc_ngw[*].id, count.index)
+  nat_gateway_id         = element(aws_nat_gateway.this[*].id, count.index)
 }
 
 

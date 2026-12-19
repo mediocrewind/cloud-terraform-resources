@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------------------------------------
 // vpc nat-gateway elastic-ip address
-resource "aws_eip" "vpc_ngw_eip" {
+resource "aws_eip" "this" {
   count  = var.multiple_nat != true ? 1 : length(var.vpc_ngw_subnet_ids)
   domain = "vpc"
   // naming convention variable values
@@ -14,7 +14,7 @@ resource "aws_eip" "vpc_ngw_eip" {
 
 // ---------------------------------------------------------------------------------------------------------
 // vpc nat-gateway
-resource "aws_nat_gateway" "vpc_ngw" {
+resource "aws_nat_gateway" "this" {
   count      = var.multiple_nat != true ? 1 : length(var.vpc_ngw_subnet_ids)
   allocation_id = element(aws_eip.vpc_ngw_eip[*].id, count.index)
   subnet_id     = element(var.vpc_ngw_subnet_ids[*], count.index)
@@ -33,7 +33,7 @@ resource "aws_nat_gateway" "vpc_ngw" {
 
 // ---------------------------------------------------------------------------------------------------------
 // aws route table entry for accessing public internet from private subnets
-resource "aws_route" "route_pri_rt" {
+resource "aws_route" "this" {
   count = var.multiple_nat != true ? 1 : length(var.private_subnets)
   route_table_id         = element(var.vpc_private_route_table[*], count.index)
   destination_cidr_block = "0.0.0.0/0"

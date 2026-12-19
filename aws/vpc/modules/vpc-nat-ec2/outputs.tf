@@ -33,6 +33,11 @@ output "vpc_nat_ec2_sg_output" {
 output "vpc_nat_ec2_key_pair_output" {
   value = aws_key_pair.vpc_nat_ec2_key_pair.key_name
 }
+// ---------------------------------------------------------------------------------------------------------
+// aws vpc nat-ec2 template id output
+output "aws_launch_template_id_output" {
+  value = aws_launch_template.this.id
+}
 
 // ---------------------------------------------------------------------------------------------------------
 // aws vpc nat-ec2

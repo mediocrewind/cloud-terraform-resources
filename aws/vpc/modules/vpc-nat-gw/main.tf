@@ -16,7 +16,7 @@ resource "aws_eip" "this" {
 // vpc nat-gateway
 resource "aws_nat_gateway" "this" {
   count      = var.multiple_nat != true ? 1 : length(var.vpc_ngw_subnet_ids)
-  allocation_id = element(aws_eip.vpc_ngw_eip[*].id, count.index)
+  allocation_id = element(aws_eip.this[*].id, count.index)
   subnet_id     = element(var.vpc_ngw_subnet_ids[*], count.index)
   // naming convention variable values
   tags = merge(
@@ -27,7 +27,7 @@ resource "aws_nat_gateway" "this" {
   )
   // dependencies
   depends_on = [
-    aws_eip.vpc_ngw_eip
+    aws_eip.this
   ]  
 }
 

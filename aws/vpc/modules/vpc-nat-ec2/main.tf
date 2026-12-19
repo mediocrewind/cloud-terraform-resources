@@ -118,7 +118,7 @@ resource "aws_security_group" "this" {
 // ec2 launch-template
 resource "aws_launch_template" "this" {
   name          = "${var.resource_name}-nat-ec2-lt"
-  image_id      = data.aws_ami.latest_amazon_linux.id
+  image_id      = data.aws_ami.this.id
   instance_type = "t3.nano"
   network_interfaces {
     associate_public_ip_address = true

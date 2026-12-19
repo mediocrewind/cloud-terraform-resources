@@ -37,5 +37,5 @@ output "aws_launch_template_id_output" {
 // ---------------------------------------------------------------------------------------------------------
 // aws vpc nat-ec2
 output "vpc_nat_ec2_eni_output" {
-  value = aws_instance.vpc_nat_ec2[*].primary_network_interface_id
+  value = aws_instance.this[*].primary_network_interface_id
 }

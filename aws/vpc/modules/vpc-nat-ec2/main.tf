@@ -148,7 +148,7 @@ resource "aws_launch_template" "this" {
     )
   }
   iam_instance_profile {
-    arn = aws_iam_instance_profile.this
+    arn = aws_iam_instance_profile.this.name
   }
   instance_initiated_shutdown_behavior = "stop"
   disable_api_termination              = true

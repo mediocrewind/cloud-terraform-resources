@@ -172,6 +172,7 @@ resource "aws_instance" "this" {
   metadata_options {
     http_tokens = "required"
   }
+  source_dest_check = false
   tags = merge(
     {
       Name = "${var.resource_name}-openvpn"

@@ -21,6 +21,11 @@ variable "vpc_cidr_block" {
   type = list
 }
 
+variable "subnet_id" {
+  type    = string
+  default = null
+}
+
 variable "security_groups" {
   type    = list
   default = []

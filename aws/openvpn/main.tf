@@ -34,7 +34,7 @@ resource "aws_iam_role" "this" {
 }
 // openvpn ec2 iam-policy attached policies
 resource "aws_iam_role_policy_attachment" "AmazonSSMManagedInstanceCore" {
-  role       = aws_iam_role.this[0].name
+  role       = aws_iam_role.this.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"   
 }
 
@@ -68,7 +68,7 @@ resource "aws_security_group" "this" {
     protocol    = "tcp"
     from_port   = 22
     to_port     = 22
-    cidr_blocks = [var.vpc_cidr_block]
+    cidr_blocks = var.vpc_cidr_block
   }
   egress {
     protocol    = "all"

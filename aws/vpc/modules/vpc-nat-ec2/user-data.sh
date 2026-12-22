@@ -25,7 +25,8 @@ apt-get install -yq tzdata && \
 ln -fs /usr/share/zoneinfo/Asia/Manila /etc/localtime && \
 dpkg-reconfigure -f noninteractive tzdata
 
-apt install iptables iptables-persistent -y
+export DEBIAN_FRONTEND=noninteractive
+apt-get install iptables iptables-persistent -y
 echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/custom-ip-forwarding.conf
 sysctl -p /etc/sysctl.d/custom-ip-forwarding.conf
 iptables -t nat -A POSTROUTING -o ens5 -j MASQUERADE

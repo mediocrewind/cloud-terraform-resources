@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------------------------------------
-// aws latest ami (amazonlinux2)
-output "latest_amazon_linux_ami_id" {
+// aws ami id
+output "latest_ami_id" {
   value = data.aws_ami.this.id
 }
 

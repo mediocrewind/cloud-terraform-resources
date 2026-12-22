@@ -2,11 +2,6 @@
 // aws latest ami (amazonlinux2)
 data "aws_ami" "this" {
   most_recent = true
-#  owners      = ["amazon"]
-#  filter {
-#    name   = "name"
-#    values = ["al2023-ami-*-6.1-x86_64"]
-#  }
   owners      = ["099720109477"]
   filter {
     name   = "name"
@@ -134,6 +129,7 @@ resource "aws_launch_template" "this" {
       encrypted             = false
     }
   }
+  user_data = filebase64("${path.module}/user-data.sh")
   tag_specifications {
     resource_type = "instance"
     tags = merge(
@@ -165,6 +161,21 @@ resource "aws_launch_template" "this" {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// aws vpc ec2-nat network interface
+resource "aws_network_interface" "this" {
+  count = var.multiple_nat != true ? 1 : length(var.private_subnets)
+  subnet_id         = element(var.nat_ec2_subnet_ids.*, count.index)
+  security_groups   = [aws_security_group.this.id]
+  source_dest_check = false
+  tags = merge(
+    {
+      Name = "${var.resource_name}-nat-ec2-eni"
+    },
+    var.tags
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // aws vpc nat-ec2
 resource "aws_instance" "this" {
   count = var.multiple_nat != true ? 1 : length(var.private_subnets)
@@ -172,10 +183,13 @@ resource "aws_instance" "this" {
     id      = aws_launch_template.this.id
     version = "$Latest"
   }
-  subnet_id                   = element(var.nat_ec2_subnet_ids.*, count.index)
+  primary_network_interface {
+    network_interface_id = aws_network_interface.this[count.index].id
+  }
+  //subnet_id                   = element(var.nat_ec2_subnet_ids.*, count.index)
   associate_public_ip_address = true  
-  source_dest_check           = false
-  security_groups             = [aws_security_group.this.id]
+  //source_dest_check           = false
+  //security_groups             = [aws_security_group.this.id]
   metadata_options {
     http_tokens = "required"
   }
@@ -185,45 +199,42 @@ resource "aws_instance" "this" {
     },
     var.tags
   )
-user_data = <<EOF
-Content-Type: multipart/mixed; boundary="//"
-MIME-Version: 1.0
-
---//
-Content-Type: text/cloud-config; charset="us-ascii"
-MIME-Version: 1.0
-Content-Transfer-Encoding: 7bit
-Content-Disposition: attachment; filename="cloud-config.txt"
-
-#cloud-config
-repo_upgrade: none
-
---//
-Content-Type: text/x-shellscript; charset="us-ascii"
-MIME-Version: 1.0
-Content-Transfer-Encoding: 7bit
-Content-Disposition: attachment; filename="userdata.txt"
-
-#!/bin/bash
-#sudo yum install iptables-services -y
-#sudo systemctl enable iptables
-#sudo systemctl start iptables
-#sudo echo "net.ipv4.ip_forward=1" >> /etc/sysctl.d/custom-ip-forwarding.conf
-#sudo sysctl -p /etc/sysctl.d/custom-ip-forwarding.conf
-#sudo /sbin/iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
-#sudo /sbin/iptables -F FORWARD
-#sudo service iptables save
-sudo apt update
-sudo apt install iptables iptables-persistent -y
-echo "net.ipv4.ip_forward=1" | sudo tee /etc/sysctl.d/custom-ip-forwarding.conf > /dev/null
-sudo sysctl -p /etc/sysctl.d/custom-ip-forwarding.conf
-sudo iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
-sudo iptables -F FORWARD
-sudo netfilter-persistent save
-sudo systemctl enable netfilter-persistent
-sudo systemctl start netfilter-persistent
---//--
-EOF
+  lifecycle {
+    ignore_changes = [
+      source_dest_check
+    ]
+  }
+//user_data = <<EOF
+//Content-Type: multipart/mixed; boundary="//"
+//MIME-Version: 1.0
+//
+//--//
+//Content-Type: text/cloud-config; charset="us-ascii"
+//MIME-Version: 1.0
+//Content-Transfer-Encoding: 7bit
+//Content-Disposition: attachment; filename="cloud-config.txt"
+//
+//#cloud-config
+//repo_upgrade: none
+//
+//--//
+//Content-Type: text/x-shellscript; charset="us-ascii"
+//MIME-Version: 1.0
+//Content-Transfer-Encoding: 7bit
+//Content-Disposition: attachment; filename="userdata.txt"
+//
+//#!/bin/bash
+//sudo apt update
+//sudo apt install iptables iptables-persistent -y
+//sudo echo "net.ipv4.ip_forward=1" | sudo tee /etc/sysctl.d/custom-ip-forwarding.conf > /dev/null
+//sudo sysctl -p /etc/sysctl.d/custom-ip-forwarding.conf
+//sudo iptables -t nat -A POSTROUTING -o ens5 -j MASQUERADE
+//sudo iptables -F FORWARD
+//sudo netfilter-persistent save
+//sudo systemctl enable netfilter-persistent
+//sudo systemctl start netfilter-persistent
+//--//--
+//EOF
   // dependencies
   depends_on = [
     aws_launch_template.this
@@ -236,5 +247,10 @@ resource "aws_route" "this" {
   count = var.multiple_nat != true ? 1 : length(var.private_subnets)
   route_table_id         = element(var.vpc_private_route_table[*], count.index)
   destination_cidr_block = "0.0.0.0/0"
-  network_interface_id   = element(aws_instance.this[*].primary_network_interface_id, count.index)
+  //network_interface_id   = element(aws_instance.this[*].primary_network_interface_id, count.index)
+  network_interface_id = aws_network_interface.this[count.index].id
+  // dependencies
+  depends_on = [
+    aws_instance.this
+  ]
 }

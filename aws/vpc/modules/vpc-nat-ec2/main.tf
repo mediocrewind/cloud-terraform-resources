@@ -2,10 +2,15 @@
 // aws latest ami (amazonlinux2)
 data "aws_ami" "this" {
   most_recent = true
-  owners      = ["amazon"]
+#  owners      = ["amazon"]
+#  filter {
+#    name   = "name"
+#    values = ["al2023-ami-*-6.1-x86_64"]
+#  }
+  owners      = ["099720109477"]
   filter {
     name   = "name"
-    values = ["al2023-ami-*-6.1-x86_64"]
+    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
   }
 }
 
@@ -119,7 +124,7 @@ resource "aws_security_group" "this" {
 resource "aws_launch_template" "this" {
   name          = "${var.resource_name}-nat-ec2-lt"
   image_id      = data.aws_ami.this.id
-  instance_type = "t3.nano"
+  instance_type = "t3a.micro"
   block_device_mappings {
     device_name ="/dev/sda1"
     ebs {
@@ -200,14 +205,23 @@ Content-Transfer-Encoding: 7bit
 Content-Disposition: attachment; filename="userdata.txt"
 
 #!/bin/bash
-sudo yum install iptables-services -y
-sudo systemctl enable iptables
-sudo systemctl start iptables
-echo "net.ipv4.ip_forward=1" >> /etc/sysctl.d/custom-ip-forwarding.conf
+#sudo yum install iptables-services -y
+#sudo systemctl enable iptables
+#sudo systemctl start iptables
+#sudo echo "net.ipv4.ip_forward=1" >> /etc/sysctl.d/custom-ip-forwarding.conf
+#sudo sysctl -p /etc/sysctl.d/custom-ip-forwarding.conf
+#sudo /sbin/iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+#sudo /sbin/iptables -F FORWARD
+#sudo service iptables save
+sudo apt update
+sudo apt install iptables iptables-persistent -y
+echo "net.ipv4.ip_forward=1" | sudo tee /etc/sysctl.d/custom-ip-forwarding.conf > /dev/null
 sudo sysctl -p /etc/sysctl.d/custom-ip-forwarding.conf
-sudo /sbin/iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
-sudo /sbin/iptables -F FORWARD
-sudo service iptables save
+sudo iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+sudo iptables -F FORWARD
+sudo netfilter-persistent save
+sudo systemctl enable netfilter-persistent
+sudo systemctl start netfilter-persistent
 --//--
 EOF
   // dependencies

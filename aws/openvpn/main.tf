@@ -20,7 +20,7 @@ resource "aws_iam_role" "this" {
         Effect = "Allow",
         Principal = {
           Service = "ec2.amazonaws.com"
-        },nat-ec2
+        },
         Action = "sts:AssumeRole"
       },
     ]

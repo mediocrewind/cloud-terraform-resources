@@ -87,8 +87,9 @@ resource "aws_security_group" "this" {
 // ---------------------------------------------------------------------------------------------------------
 // ec2 network interface
 resource "aws_network_interface" "this" {
-  subnet_id       = var.subnet_id
-  security_groups = [aws_security_group.this.id]
+  subnet_id         = var.subnet_id
+  security_groups   = [aws_security_group.this.id]
+  source_dest_check = false
   tags = merge(
     {
       Name = "${var.resource_name}-openvpn-eni"
@@ -171,7 +172,6 @@ resource "aws_instance" "this" {
   metadata_options {
     http_tokens = "required"
   }
-  source_dest_check = false
   tags = merge(
     {
       Name = "${var.resource_name}-openvpn"

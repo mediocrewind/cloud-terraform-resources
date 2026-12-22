@@ -172,13 +172,17 @@ resource "aws_instance" "this" {
   metadata_options {
     http_tokens = "required"
   }
-  source_dest_check = false
   tags = merge(
     {
       Name = "${var.resource_name}-openvpn"
     },
     var.tags
   )
+  lifecycle {
+    ignore_changes = [
+      source_dest_check
+    ]
+  }
   // dependencies
   depends_on = [
     aws_launch_template.this

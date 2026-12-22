@@ -161,21 +161,6 @@ resource "aws_launch_template" "this" {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// aws vpc ec2-nat network interface
-resource "aws_network_interface" "this" {
-  count = var.multiple_nat != true ? 1 : length(var.private_subnets)
-  subnet_id         = element(var.nat_ec2_subnet_ids.*, count.index)
-  security_groups   = [aws_security_group.this.id]
-  source_dest_check = false
-  tags = merge(
-    {
-      Name = "${var.resource_name}-nat-ec2-eni"
-    },
-    var.tags
-  )
-}
-
-// ---------------------------------------------------------------------------------------------------------
 // aws vpc nat-ec2
 resource "aws_instance" "this" {
   count = var.multiple_nat != true ? 1 : length(var.private_subnets)
@@ -183,13 +168,10 @@ resource "aws_instance" "this" {
     id      = aws_launch_template.this.id
     version = "$Latest"
   }
-  primary_network_interface {
-    network_interface_id = aws_network_interface.this[count.index].id
-  }
-  //subnet_id                   = element(var.nat_ec2_subnet_ids.*, count.index)
+  subnet_id                   = element(var.nat_ec2_subnet_ids.*, count.index)
   associate_public_ip_address = true  
-  //source_dest_check           = false
-  //security_groups             = [aws_security_group.this.id]
+  source_dest_check           = false
+  security_groups             = [aws_security_group.this.id]
   metadata_options {
     http_tokens = "required"
   }
@@ -199,11 +181,6 @@ resource "aws_instance" "this" {
     },
     var.tags
   )
-  lifecycle {
-    ignore_changes = [
-      source_dest_check
-    ]
-  }
 //user_data = <<EOF
 //Content-Type: multipart/mixed; boundary="//"
 //MIME-Version: 1.0
@@ -247,10 +224,5 @@ resource "aws_route" "this" {
   count = var.multiple_nat != true ? 1 : length(var.private_subnets)
   route_table_id         = element(var.vpc_private_route_table[*], count.index)
   destination_cidr_block = "0.0.0.0/0"
-  //network_interface_id   = element(aws_instance.this[*].primary_network_interface_id, count.index)
-  network_interface_id = aws_network_interface.this[count.index].id
-  // dependencies
-  depends_on = [
-    aws_instance.this
-  ]
+  network_interface_id   = element(aws_instance.this[*].primary_network_interface_id, count.index)
 }

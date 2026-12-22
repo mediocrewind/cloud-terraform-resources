@@ -17,21 +17,21 @@ Content-Transfer-Encoding: 7bit
 Content-Disposition: attachment; filename="userdata.txt"
 
 #!/bin/bash
+set -e
 
-#updates
-apt-get install && apt-get upgrade -y
 apt-get update
-apt-get install -yq tzdata && ln -fs /usr/share/zoneinfo/Asia/Manila /etc/localtime && dpkg-reconfigure -f noninteractive tzdata
+apt-get upgrade -y
+apt-get install -yq tzdata && \
+ln -fs /usr/share/zoneinfo/Asia/Manila /etc/localtime && \
+dpkg-reconfigure -f noninteractive tzdata
 
-#setup nat configuration
-sudo apt update
-sudo apt install iptables iptables-persistent -y
-sudo echo "net.ipv4.ip_forward=1" | sudo tee /etc/sysctl.d/custom-ip-forwarding.conf > /dev/null
-sudo sysctl -p /etc/sysctl.d/custom-ip-forwarding.conf
-sudo iptables -t nat -A POSTROUTING -o ens5 -j MASQUERADE
-sudo iptables -F FORWARD
-sudo netfilter-persistent save
-sudo systemctl enable netfilter-persistent
-sudo systemctl start netfilter-persistent
+apt install iptables iptables-persistent -y
+echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/custom-ip-forwarding.conf
+sysctl -p /etc/sysctl.d/custom-ip-forwarding.conf
+iptables -t nat -A POSTROUTING -o ens5 -j MASQUERADE
+iptables -F FORWARD
+netfilter-persistent save
+systemctl enable netfilter-persistent
+systemctl start netfilter-persistent
 
 --//--

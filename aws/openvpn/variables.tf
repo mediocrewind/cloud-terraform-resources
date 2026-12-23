@@ -40,3 +40,8 @@ variable "instance_type" {
   type    = string
   default = "t3a.micro"
 }
+
+variable "openvpn_network" {
+  type    = string
+  default = "192.168.100.0/24"
+}

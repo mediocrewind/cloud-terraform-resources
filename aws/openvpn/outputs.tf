@@ -15,3 +15,9 @@ output "openvpn_sg_output" {
 output "openvpn_eni_output" {
   value = aws_network_interface.this.id
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// openvpn network
+output "openvpn_network_output" {
+  value = var.openvpn_network
+}

@@ -8,7 +8,11 @@ BASE_DIRECTORY=/home/ubuntu
 EASYRSA_DIR=~/easy-rsa
 OVPN_NET="192.168.100.0"                               # adjust to required network subnet
 OVPN_MASK="255.255.255.0"                              # adjust to required subnet mask
-DESTINATION_NETWORK="172.20.0.0 255.255.0.0"           # adjust to required destination network
+DESTINATION_NETWORK=(
+  "172.20.0.0 255.255.0.0"
+  "10.0.0.0 255.255.0.0"
+  "192.168.0.0 255.255.255.0"
+)          # adjust to required destination network
 PUBLIC_IP=$(curl -s http://checkip.amazonaws.com)
 IFACE=$(ip route get 1.1.1.1 | awk '{print $5; exit}')
 
@@ -102,7 +106,9 @@ tls-auth openvpn-shared.key 0
 topology subnet
 server ${OVPN_NET} ${OVPN_MASK}
 ifconfig-pool-persist ipp.txt
-push "route ${DESTINATION_NETWORK}"
+$(for network in "${DESTINATION_NETWORK[@]}"; do
+    echo "push \"route ${network}\""
+done)
 keepalive 10 120
 data-ciphers AES-256-GCM:AES-128-GCM:AES-256-CBC
 data-ciphers-fallback AES-256-CBC

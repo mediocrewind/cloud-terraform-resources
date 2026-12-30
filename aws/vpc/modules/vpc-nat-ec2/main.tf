@@ -1,17 +1,17 @@
 // ---------------------------------------------------------------------------------------------------------
 // aws latest ami (amazonlinux2)
-data "aws_ami" "latest_amazon_linux" {
+data "aws_ami" "this" {
   most_recent = true
-  owners      = ["amazon"]
+  owners      = ["099720109477"]
   filter {
     name   = "name"
-    values = ["al2023-ami-*-6.1-x86_64"]
+    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
   }
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // aws ec2 nat instance role
-resource "aws_iam_role" "vpc_nat_ec2_instance_role" {
+resource "aws_iam_role" "this" {
   name = "${var.resource_name}-nat-ec2-instance-role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -33,16 +33,16 @@ resource "aws_iam_role" "vpc_nat_ec2_instance_role" {
   )
 }
 // aws ec2 iam-policy attached policies
-resource "aws_iam_role_policy_attachment" "vpc_nat_ec2_instance_role_AmazonSSMManagedInstanceCore" {
-  role       = aws_iam_role.vpc_nat_ec2_instance_role.name
+resource "aws_iam_role_policy_attachment" "AmazonSSMManagedInstanceCore" {
+  role       = aws_iam_role.this.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"   
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // aws ec2 nat instance-profile
-resource "aws_iam_instance_profile" "vpc_nat_ec2_instance_profile" {
+resource "aws_iam_instance_profile" "this" {
   name = "${var.resource_name}-nat-ec2-instance-role"
-  role = aws_iam_role.vpc_nat_ec2_instance_role.name
+  role = aws_iam_role.this.name
   tags = merge(
     {
       Name = "${var.resource_name}-nat-ec2-instance-role"
@@ -53,7 +53,7 @@ resource "aws_iam_instance_profile" "vpc_nat_ec2_instance_profile" {
 
 // ---------------------------------------------------------------------------------------------------------
 // aws vpc ec2-nat security-group
-resource "aws_security_group" "vpc_nat_ec2_pass_through_sg" {
+resource "aws_security_group" "pass_through" {
   name   = "${var.resource_name}-nat-ec2-pass-through-sg"
   vpc_id = var.vpc_id
   ingress {
@@ -76,10 +76,7 @@ resource "aws_security_group" "vpc_nat_ec2_pass_through_sg" {
     var.tags
   )
 }
-
-// ---------------------------------------------------------------------------------------------------------
-// aws vpc ec2-nat security-group
-resource "aws_security_group" "vpc_nat_ec2_sg" {
+resource "aws_security_group" "this" {
   name   = "${var.resource_name}-nat-ec2-sg"
   vpc_id = var.vpc_id
   ingress {
@@ -101,7 +98,7 @@ resource "aws_security_group" "vpc_nat_ec2_sg" {
     protocol    = "-1"
     from_port   = 0
     to_port     = 0
-    security_groups = [aws_security_group.vpc_nat_ec2_pass_through_sg.id]
+    security_groups = [aws_security_group.pass_through.id]
   }  
   egress {
     protocol    = "all"
@@ -118,33 +115,23 @@ resource "aws_security_group" "vpc_nat_ec2_sg" {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// aws vpc nat-ec2 key-pair
-resource "tls_private_key" "vpc_nat_ec2_private_key" {
-  algorithm = "RSA"
-  rsa_bits  = 4096
-}
-resource "aws_key_pair" "vpc_nat_ec2_key_pair" {
-  key_name   = "${var.resource_name}-nat-ec2"
-  public_key = tls_private_key.vpc_nat_ec2_private_key.public_key_openssh
-}
-
-// ---------------------------------------------------------------------------------------------------------
-// aws vpc nat-ec2
-resource "aws_instance" "vpc_nat_ec2" {
-  count = var.multiple_nat != true ? 1 : length(var.private_subnets)
-  ami                         = data.aws_ami.latest_amazon_linux.id
-  instance_type               = "t3.nano"
-  key_name                    = aws_key_pair.vpc_nat_ec2_key_pair.key_name
-  subnet_id                   = element(var.nat_ec2_subnet_ids.*, count.index)
-  associate_public_ip_address = true
-  source_dest_check           = false
-  security_groups             = [aws_security_group.vpc_nat_ec2_sg.id]
-  root_block_device {
-    volume_size           = 10
-    volume_type           = "gp3"
-    iops                  = 3000
-    delete_on_termination = true
-    throughput            = 125
+// aws vpc ec2-nat ec2 launch-template
+resource "aws_launch_template" "this" {
+  name          = "${var.resource_name}-nat-ec2-lt"
+  image_id      = data.aws_ami.this.id
+  instance_type = "t3a.micro"
+  block_device_mappings {
+    device_name ="/dev/sda1"
+    ebs {
+      volume_size           = 15
+      volume_type           = "gp3"
+      delete_on_termination = true
+      encrypted             = false
+    }
+  }
+  user_data = filebase64("${path.module}/user-data.sh")
+  tag_specifications {
+    resource_type = "instance"
     tags = merge(
       {
         Name = "${var.resource_name}-nat-ec2"
@@ -152,40 +139,42 @@ resource "aws_instance" "vpc_nat_ec2" {
       var.tags
     )
   }
-  iam_instance_profile = aws_iam_instance_profile.vpc_nat_ec2_instance_profile.name
+  tag_specifications {
+    resource_type = "volume"
+    tags = merge(
+      {
+        Name = "${var.resource_name}-nat-ec2"
+      },
+      var.tags
+    )
+  }
+  iam_instance_profile {
+    arn = aws_iam_instance_profile.this.arn
+  }
+  instance_initiated_shutdown_behavior = "stop"
+  disable_api_termination              = true
+  // dependencies
+  depends_on = [
+    aws_security_group.this,
+    aws_iam_instance_profile.this
+  ]
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// aws vpc nat-ec2
+resource "aws_instance" "this" {
+  count = var.multiple_nat != true ? 1 : length(var.private_subnets)
+  launch_template {
+    id      = aws_launch_template.this.id
+    version = "$Latest"
+  }
+  subnet_id                   = element(var.nat_ec2_subnet_ids.*, count.index)
+  associate_public_ip_address = true  
+  source_dest_check           = false
+  security_groups             = [aws_security_group.this.id]
   metadata_options {
     http_tokens = "required"
   }
-  user_data = <<EOF
-Content-Type: multipart/mixed; boundary="//"
-MIME-Version: 1.0
-
---//
-Content-Type: text/cloud-config; charset="us-ascii"
-MIME-Version: 1.0
-Content-Transfer-Encoding: 7bit
-Content-Disposition: attachment; filename="cloud-config.txt"
-
-#cloud-config
-repo_upgrade: none
-
---//
-Content-Type: text/x-shellscript; charset="us-ascii"
-MIME-Version: 1.0
-Content-Transfer-Encoding: 7bit
-Content-Disposition: attachment; filename="userdata.txt"
-
-#!/bin/bash
-sudo yum install iptables-services -y
-sudo systemctl enable iptables
-sudo systemctl start iptables
-echo "net.ipv4.ip_forward=1" >> /etc/sysctl.d/custom-ip-forwarding.conf
-sudo sysctl -p /etc/sysctl.d/custom-ip-forwarding.conf
-sudo /sbin/iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
-sudo /sbin/iptables -F FORWARD
-sudo service iptables save
---//--
-EOF
   tags = merge(
     {
       Name = "${var.resource_name}-nat-ec2"
@@ -194,16 +183,15 @@ EOF
   )
   // dependencies
   depends_on = [
-    aws_security_group.vpc_nat_ec2_sg,
-    aws_iam_instance_profile.vpc_nat_ec2_instance_profile
+    aws_launch_template.this
   ]
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // aws route table entry for accessing public internet from private subnets
-resource "aws_route" "route_pri_rt" {
+resource "aws_route" "this" {
   count = var.multiple_nat != true ? 1 : length(var.private_subnets)
   route_table_id         = element(var.vpc_private_route_table[*], count.index)
   destination_cidr_block = "0.0.0.0/0"
-  network_interface_id   = element(aws_instance.vpc_nat_ec2[*].primary_network_interface_id, count.index)
+  network_interface_id   = element(aws_instance.this[*].primary_network_interface_id, count.index)
 }
